@@ -11,6 +11,8 @@ from typing import Any
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 
+from app.agents.orchestrator import AuditReport, OrchestratorAgent
+
 router = APIRouter(prefix="/api", tags=["ingestion"])
 
 # Store extracted project directories in a dedicated temp root for the running server
@@ -183,3 +185,14 @@ async def read_extracted_file(
             is_binary=True,
             content=None,
         )
+
+
+@router.post("/projects/{project_id}/audit", response_model=AuditReport)
+async def run_project_audit(project_id: str) -> AuditReport:
+    """Module 3: Run all 7 audit agents on the extracted project."""
+    project_dir = (EXTRACTED_ROOT / project_id).resolve()
+    if not project_dir.exists() or not project_dir.is_dir():
+        raise HTTPException(status_code=404, detail="Project not found.")
+
+    orchestrator = OrchestratorAgent()
+    return orchestrator.run_audit(project_id=project_id, project_dir=project_dir)

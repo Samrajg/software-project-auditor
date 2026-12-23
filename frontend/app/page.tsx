@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  ShieldAlert,
 } from "lucide-react";
 
 interface ExtractedFileInfo {
@@ -36,6 +37,24 @@ interface FileContentResponse {
   content: string | null;
 }
 
+interface AuditFinding {
+  agent: string;
+  severity: "Critical" | "High" | "Medium" | "Low";
+  title: string;
+  file_path: string;
+  line: number | null;
+  description: string;
+  recommendation: string;
+}
+
+interface AuditReport {
+  project_id: string;
+  total_findings: number;
+  severity_counts: Record<string, number>;
+  agents_run: string[];
+  findings: AuditFinding[];
+}
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 function formatBytes(bytes: number): string {
@@ -57,6 +76,9 @@ export default function Home() {
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [fileContent, setFileContent] = useState<FileContentResponse | null>(null);
   const [isLoadingFile, setIsLoadingFile] = useState(false);
+
+  const [auditReport, setAuditReport] = useState<AuditReport | null>(null);
+  const [isAuditing, setIsAuditing] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -97,6 +119,7 @@ export default function Home() {
 
       const data: UploadResponse = await res.json();
       setUploadResult(data);
+      setAuditReport(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to upload and extract zip.");
     } finally {
@@ -128,6 +151,28 @@ export default function Home() {
     }
   };
 
+  const handleRunAudit = async () => {
+    if (!uploadResult) return;
+    setIsAuditing(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/projects/${uploadResult.project_id}/audit`,
+        { method: "POST" }
+      );
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.detail || "Audit failed.");
+      }
+      const data: AuditReport = await res.json();
+      setAuditReport(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to run audit.");
+    } finally {
+      setIsAuditing(false);
+    }
+  };
+
   const filteredFiles =
     uploadResult?.files.filter((f) =>
       f.path.toLowerCase().includes(searchQuery.toLowerCase())
@@ -150,6 +195,9 @@ export default function Home() {
             </a>
             <a href="#module-display" className="hover:underline">
               2. Extracted Files
+            </a>
+            <a href="#module-audit" className="hover:underline">
+              3. 7-Agent Audit
             </a>
           </nav>
         </div>
@@ -392,6 +440,94 @@ export default function Home() {
                     )}
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Module 3: 7-Agent Audit */}
+        <section
+          id="module-audit"
+          className="border-2 border-black bg-white p-6"
+        >
+          <div className="border-b border-black pb-3 mb-5 flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h2 className="text-2xl font-bold">
+                Module 3: 7-Agent Audit Report
+              </h2>
+              <p className="text-sm text-neutral-700 mt-1">
+                Run all 7 specialist &amp; orchestrator agents on the extracted project.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleRunAudit}
+              disabled={!uploadResult || isAuditing}
+              className="bg-black text-white px-5 py-2 text-sm font-semibold hover:bg-neutral-800 disabled:opacity-40 flex items-center gap-2 cursor-pointer"
+            >
+              {isAuditing ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Auditing...
+                </>
+              ) : (
+                <>
+                  <ShieldAlert className="w-4 h-4" />
+                  Run 7-Agent Audit
+                </>
+              )}
+            </button>
+          </div>
+
+          {!auditReport ? (
+            <div className="border border-black p-8 text-center text-neutral-600">
+              {uploadResult
+                ? "Click \"Run 7-Agent Audit\" above to scan the extracted project."
+                : "Upload and extract a .zip project first to run the 7-agent audit."}
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+                <div className="border border-black p-3">
+                  <div className="text-xs uppercase text-neutral-600">Total Findings</div>
+                  <div className="text-lg font-bold mt-1">{auditReport.total_findings}</div>
+                </div>
+                {(["Critical", "High", "Medium", "Low"] as const).map((sev) => (
+                  <div key={sev} className="border border-black p-3">
+                    <div className="text-xs uppercase text-neutral-600">{sev}</div>
+                    <div className="text-lg font-bold mt-1">
+                      {auditReport.severity_counts[sev] ?? 0}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border border-black divide-y divide-black">
+                {auditReport.findings.length === 0 ? (
+                  <div className="p-4 text-sm">No issues detected by the 7 agents.</div>
+                ) : (
+                  auditReport.findings.map((finding, idx) => (
+                    <div key={idx} className="p-4 space-y-1">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="font-bold text-base">{finding.title}</span>
+                        <span className="bg-black text-white text-xs px-2 py-0.5 uppercase">
+                          {finding.severity}
+                        </span>
+                      </div>
+                      <div className="text-xs text-neutral-700">
+                        <span className="font-semibold">{finding.agent}</span> &bull;{" "}
+                        <code>
+                          {finding.file_path}
+                          {finding.line ? `:${finding.line}` : ""}
+                        </code>
+                      </div>
+                      <p className="text-sm mt-1">{finding.description}</p>
+                      <p className="text-xs text-neutral-700">
+                        <strong>Recommendation:</strong> {finding.recommendation}
+                      </p>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
