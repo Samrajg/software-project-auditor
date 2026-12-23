@@ -311,6 +311,24 @@ export default function Home() {
                 </>
               )}
             </button>
+            <button
+              type="button"
+              onClick={handleRunAudit}
+              disabled={!uploadResult || isAuditing}
+              className="border-2 border-black bg-white text-black px-6 py-2 text-sm font-bold hover:bg-black hover:text-white disabled:opacity-40 flex items-center gap-2 cursor-pointer transition-colors"
+            >
+              {isAuditing ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Analyzing...
+                </>
+              ) : (
+                <>
+                  <ShieldAlert className="w-4 h-4" />
+                  Analyze
+                </>
+              )}
+            </button>
           </div>
         </section>
 
