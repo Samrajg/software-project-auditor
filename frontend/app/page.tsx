@@ -120,6 +120,21 @@ export default function Home() {
       const data: UploadResponse = await res.json();
       setUploadResult(data);
       setAuditReport(null);
+
+      // Automatically trigger the 7-agent audit right after extraction
+      setIsAuditing(true);
+      try {
+        const auditRes = await fetch(
+          `${API_BASE}/api/projects/${data.project_id}/audit`,
+          { method: "POST" }
+        );
+        if (auditRes.ok) {
+          const auditData: AuditReport = await auditRes.json();
+          setAuditReport(auditData);
+        }
+      } finally {
+        setIsAuditing(false);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to upload and extract zip.");
     } finally {
@@ -500,6 +515,98 @@ export default function Home() {
                     </div>
                   </div>
                 ))}
+              </div>
+
+              {/* Overall Report Graph */}
+              <div className="border border-black p-4">
+                <h3 className="text-lg font-bold mb-3">
+                  Overall Audit Report Graph (By Severity)
+                </h3>
+                <div className="space-y-3">
+                  {(["Critical", "High", "Medium", "Low"] as const).map((sev) => {
+                    const count = auditReport.severity_counts[sev] ?? 0;
+                    const maxCount = Math.max(
+                      1,
+                      ...(["Critical", "High", "Medium", "Low"] as const).map(
+                        (s) => auditReport.severity_counts[s] ?? 0
+                      )
+                    );
+                    const pct = Math.round((count / maxCount) * 100);
+                    return (
+                      <div key={sev} className="space-y-1">
+                        <div className="flex justify-between text-xs font-semibold">
+                          <span>{sev}</span>
+                          <span>{count}</span>
+                        </div>
+                        <div className="w-full h-4 border border-black bg-white">
+                          <div
+                            className="h-full bg-black transition-all duration-300"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 7 Individual Agent Graphs */}
+              <div>
+                <h3 className="text-lg font-bold mb-3">
+                  Individual Agent Graphs (7 Agents)
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {auditReport.agents_run.map((agentName) => {
+                    const agentFindings =
+                      agentName === "Orchestrator & Report Aggregator Agent"
+                        ? auditReport.findings
+                        : auditReport.findings.filter((f) => f.agent === agentName);
+                    const counts = { Critical: 0, High: 0, Medium: 0, Low: 0 };
+                    agentFindings.forEach((f) => {
+                      counts[f.severity] = (counts[f.severity] ?? 0) + 1;
+                    });
+                    const maxAgentCount = Math.max(
+                      1,
+                      counts.Critical,
+                      counts.High,
+                      counts.Medium,
+                      counts.Low
+                    );
+
+                    return (
+                      <div key={agentName} className="border border-black p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-2 border-b border-black pb-2">
+                          <span className="text-sm font-bold leading-tight">
+                            {agentName}
+                          </span>
+                          <span className="bg-black text-white text-xs px-2 py-0.5 shrink-0">
+                            {agentFindings.length}
+                          </span>
+                        </div>
+                        <div className="space-y-2">
+                          {(["Critical", "High", "Medium", "Low"] as const).map(
+                            (sev) => {
+                              const c = counts[sev];
+                              const pct = Math.round((c / maxAgentCount) * 100);
+                              return (
+                                <div key={sev} className="flex items-center gap-2 text-xs">
+                                  <span className="w-14 shrink-0">{sev}</span>
+                                  <div className="flex-1 h-3 border border-black bg-white">
+                                    <div
+                                      className="h-full bg-black"
+                                      style={{ width: `${pct}%` }}
+                                    />
+                                  </div>
+                                  <span className="w-5 text-right font-semibold">{c}</span>
+                                </div>
+                              );
+                            }
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="border border-black divide-y divide-black">
