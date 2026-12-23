@@ -1,69 +1,407 @@
-import Image from "next/image";
+"use client";
+
+import React, { useState, useRef } from "react";
+import {
+  Upload,
+  FileArchive,
+  Folder,
+  FileText,
+  Search,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+} from "lucide-react";
+
+interface ExtractedFileInfo {
+  path: string;
+  name: string;
+  size: number;
+  is_dir: boolean;
+}
+
+interface UploadResponse {
+  project_id: string;
+  filename: string;
+  total_files: number;
+  total_dirs: number;
+  total_size_bytes: number;
+  files: ExtractedFileInfo[];
+}
+
+interface FileContentResponse {
+  project_id: string;
+  path: string;
+  size: number;
+  is_binary: boolean;
+  content: string | null;
+}
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+
+function formatBytes(bytes: number): string {
+  if (bytes === 0) return "0 B";
+  const k = 1024;
+  const sizes = ["B", "KB", "MB", "GB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
+}
 
 export default function Home() {
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [uploadResult, setUploadResult] = useState<UploadResponse | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const [fileContent, setFileContent] = useState<FileContentResponse | null>(null);
+  const [isLoadingFile, setIsLoadingFile] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleFileSelect = (file: File | null) => {
+    setError(null);
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".zip")) {
+      setError("Please select a valid .zip archive.");
+      return;
+    }
+    setSelectedFile(file);
+  };
+
+  const handleUpload = async () => {
+    if (!selectedFile) {
+      setError("Please choose a .zip file first.");
+      return;
+    }
+
+    setIsUploading(true);
+    setError(null);
+    setSelectedPath(null);
+    setFileContent(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+
+      const res = await fetch(`${API_BASE}/api/upload`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.detail || `Upload failed with status ${res.status}`);
+      }
+
+      const data: UploadResponse = await res.json();
+      setUploadResult(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to upload and extract zip.");
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleInspectFile = async (file: ExtractedFileInfo) => {
+    if (file.is_dir || !uploadResult) return;
+    setSelectedPath(file.path);
+    setIsLoadingFile(true);
+    setFileContent(null);
+
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/projects/${uploadResult.project_id}/file?path=${encodeURIComponent(
+          file.path
+        )}`
+      );
+      if (!res.ok) {
+        throw new Error("Could not load file contents.");
+      }
+      const data: FileContentResponse = await res.json();
+      setFileContent(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to read file.");
+    } finally {
+      setIsLoadingFile(false);
+    }
+  };
+
+  const filteredFiles =
+    uploadResult?.files.filter((f) =>
+      f.path.toLowerCase().includes(searchQuery.toLowerCase())
+    ) ?? [];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="min-h-screen flex flex-col bg-white text-black">
+      {/* Black Navbar */}
+      <header className="bg-black text-white border-b border-black">
+        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <FileArchive className="w-6 h-6 text-white" />
+            <h1 className="text-xl font-bold tracking-wide">
+              Software Project Auditor
+            </h1>
+          </div>
+          <nav className="flex items-center gap-6 text-sm">
+            <a href="#module-upload" className="hover:underline">
+              1. File Input &amp; Extraction
+            </a>
+            <a href="#module-display" className="hover:underline">
+              2. Extracted Files
+            </a>
+          </nav>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      </header>
+
+      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-8 space-y-10">
+        {/* Module 1: File Input and Extraction */}
+        <section
+          id="module-upload"
+          className="border-2 border-black bg-white p-6"
+        >
+          <div className="border-b border-black pb-3 mb-5 flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-bold">
+                Module 1: File Input &amp; Extraction
+              </h2>
+              <p className="text-sm text-neutral-700 mt-1">
+                Upload a project <code>.zip</code> archive to extract its contents.
+              </p>
+            </div>
+            <span className="bg-black text-white text-xs px-3 py-1 uppercase tracking-wider">
+              ZIP Upload
+            </span>
+          </div>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              const dropped = e.dataTransfer.files?.[0] ?? null;
+              handleFileSelect(dropped);
+            }}
+            onClick={() => fileInputRef.current?.click()}
+            className={`border-2 border-dashed border-black p-10 text-center cursor-pointer transition-colors ${
+              isDragging ? "bg-neutral-100" : "bg-white hover:bg-neutral-50"
+            }`}
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".zip"
+              className="hidden"
+              onChange={(e) => handleFileSelect(e.target.files?.[0] ?? null)}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+            <Upload className="w-10 h-10 mx-auto mb-3 text-black" />
+            <p className="text-lg font-semibold">
+              {selectedFile
+                ? `Selected: ${selectedFile.name} (${formatBytes(selectedFile.size)})`
+                : "Drag and drop your .zip file here, or click to browse"}
+            </p>
+            <p className="text-sm text-neutral-600 mt-1">
+              Maximum archive size: 50 MB
+            </p>
+          </div>
+
+          {error && (
+            <div className="mt-4 border border-black bg-neutral-100 p-3 flex items-center gap-2 text-sm">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="mt-5 flex items-center justify-end gap-3">
+            {selectedFile && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedFile(null);
+                  setError(null);
+                }}
+                className="border border-black bg-white text-black px-4 py-2 text-sm hover:bg-neutral-100 cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleUpload}
+              disabled={!selectedFile || isUploading}
+              className="bg-black text-white px-6 py-2 text-sm font-semibold hover:bg-neutral-800 disabled:opacity-40 flex items-center gap-2 cursor-pointer"
+            >
+              {isUploading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Extracting...
+                </>
+              ) : (
+                <>
+                  <FileArchive className="w-4 h-4" />
+                  Upload &amp; Extract
+                </>
+              )}
+            </button>
+          </div>
+        </section>
+
+        {/* Module 2: Displaying Extracted Files */}
+        <section
+          id="module-display"
+          className="border-2 border-black bg-white p-6"
+        >
+          <div className="border-b border-black pb-3 mb-5 flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-bold">
+                Module 2: Extracted Files Display
+              </h2>
+              <p className="text-sm text-neutral-700 mt-1">
+                Browse the unzipped directory structure and inspect file contents.
+              </p>
+            </div>
+            {uploadResult && (
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Extracted: {uploadResult.filename}</span>
+              </div>
+            )}
+          </div>
+
+          {!uploadResult ? (
+            <div className="border border-black p-8 text-center text-neutral-600">
+              No archive extracted yet. Upload a <code>.zip</code> file in Module 1 to view its files here.
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {/* Summary Bar */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="border border-black p-3">
+                  <div className="text-xs uppercase text-neutral-600">Project ID</div>
+                  <div className="text-base font-bold mt-1">{uploadResult.project_id}</div>
+                </div>
+                <div className="border border-black p-3">
+                  <div className="text-xs uppercase text-neutral-600">Files</div>
+                  <div className="text-base font-bold mt-1">{uploadResult.total_files}</div>
+                </div>
+                <div className="border border-black p-3">
+                  <div className="text-xs uppercase text-neutral-600">Folders</div>
+                  <div className="text-base font-bold mt-1">{uploadResult.total_dirs}</div>
+                </div>
+                <div className="border border-black p-3">
+                  <div className="text-xs uppercase text-neutral-600">Total Size</div>
+                  <div className="text-base font-bold mt-1">
+                    {formatBytes(uploadResult.total_size_bytes)}
+                  </div>
+                </div>
+              </div>
+
+              {/* Search */}
+              <div className="relative">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-black" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter extracted files by path..."
+                  className="w-full border border-black pl-9 pr-4 py-2 text-sm bg-white text-black focus:outline-none"
+                />
+              </div>
+
+              {/* Split View: File List + File Content Viewer */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* File List */}
+                <div className="border border-black max-h-[420px] overflow-y-auto divide-y divide-neutral-200">
+                  {filteredFiles.length === 0 ? (
+                    <div className="p-4 text-sm text-neutral-600">
+                      No matching files found.
+                    </div>
+                  ) : (
+                    filteredFiles.map((item) => {
+                      const isSelected = selectedPath === item.path;
+                      return (
+                        <button
+                          key={item.path}
+                          type="button"
+                          disabled={item.is_dir}
+                          onClick={() => handleInspectFile(item)}
+                          className={`w-full text-left px-3 py-2 flex items-center justify-between text-sm ${
+                            item.is_dir
+                              ? "bg-neutral-50 font-semibold cursor-default"
+                              : isSelected
+                              ? "bg-black text-white cursor-pointer"
+                              : "hover:bg-neutral-100 cursor-pointer"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 truncate pr-2">
+                            {item.is_dir ? (
+                              <Folder className="w-4 h-4 shrink-0" />
+                            ) : (
+                              <FileText className="w-4 h-4 shrink-0" />
+                            )}
+                            <span className="truncate">{item.path}</span>
+                          </span>
+                          {!item.is_dir && (
+                            <span
+                              className={`text-xs shrink-0 ${
+                                isSelected ? "text-neutral-300" : "text-neutral-600"
+                              }`}
+                            >
+                              {formatBytes(item.size)}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* File Content Viewer */}
+                <div className="border border-black flex flex-col max-h-[420px]">
+                  <div className="bg-black text-white px-3 py-2 text-xs font-semibold flex items-center justify-between">
+                    <span className="truncate">
+                      {selectedPath ? selectedPath : "File Preview"}
+                    </span>
+                    {fileContent && (
+                      <span>{formatBytes(fileContent.size)}</span>
+                    )}
+                  </div>
+                  <div className="p-4 overflow-auto flex-1 bg-white text-black text-xs">
+                    {isLoadingFile ? (
+                      <div className="flex items-center gap-2 text-neutral-600">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Loading file...
+                      </div>
+                    ) : !fileContent ? (
+                      <p className="text-neutral-600">
+                        Click any file on the left to inspect its contents.
+                      </p>
+                    ) : fileContent.is_binary ? (
+                      <p className="text-neutral-600">
+                        Binary file ({formatBytes(fileContent.size)}) — preview not available.
+                      </p>
+                    ) : (
+                      <pre className="whitespace-pre-wrap break-words font-mono">
+                        {fileContent.content}
+                      </pre>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
       </main>
+
+      {/* Black Footer */}
+      <footer className="bg-black text-white py-4 px-6 text-center text-xs">
+        Software Project Auditor &mdash; File Input, Extraction &amp; Inspection
+      </footer>
     </div>
   );
 }
