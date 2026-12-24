@@ -679,7 +679,7 @@ export default function Home() {
                     ? { label: "Worst", color: "#dc2626", desc: "Critical or multiple High-risk issues detected." }
                     : high > 0 || med > 0 || low > 0
                     ? { label: "Not Clean", color: "#eab308", desc: "Moderate or minor issues detected." }
-                    : { label: "Clean", color: "#16a34a", desc: "No issues detected across all 7 agents." };
+                    : { label: "Clear", color: "#16a34a", desc: "No issues detected across all 7 agents." };
 
                 return (
                   <div className="border-2 border-black p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -841,9 +841,18 @@ export default function Home() {
                           <span className="text-sm font-bold leading-tight">
                             {agentName}
                           </span>
-                          <span className="bg-black text-white text-xs px-2 py-0.5 shrink-0">
-                            {agentFindings.length}
-                          </span>
+                          {agentFindings.length === 0 ? (
+                            <span
+                              className="text-white text-xs px-2 py-0.5 shrink-0 font-semibold"
+                              style={{ backgroundColor: "#16a34a" }}
+                            >
+                              Clear
+                            </span>
+                          ) : (
+                            <span className="bg-black text-white text-xs px-2 py-0.5 shrink-0">
+                              {agentFindings.length}
+                            </span>
+                          )}
                         </div>
                         <div className="grid grid-cols-4 gap-2 items-end h-32 pt-2">
                           {(["Critical", "High", "Medium", "Low"] as const).map(
