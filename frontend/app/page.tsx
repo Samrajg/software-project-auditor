@@ -535,36 +535,95 @@ export default function Home() {
                 ))}
               </div>
 
-              {/* Overall Report Graph */}
-              <div className="border border-black p-4">
-                <h3 className="text-lg font-bold mb-3">
-                  Overall Audit Report Graph (By Severity)
-                </h3>
-                <div className="space-y-3">
-                  {(["Critical", "High", "Medium", "Low"] as const).map((sev) => {
-                    const count = auditReport.severity_counts[sev] ?? 0;
-                    const maxCount = Math.max(
-                      1,
-                      ...(["Critical", "High", "Medium", "Low"] as const).map(
-                        (s) => auditReport.severity_counts[s] ?? 0
-                      )
-                    );
-                    const pct = Math.round((count / maxCount) * 100);
-                    return (
-                      <div key={sev} className="space-y-1">
-                        <div className="flex justify-between text-xs font-semibold">
-                          <span>{sev}</span>
-                          <span>{count}</span>
+              {/* Overall Report Graph + Pie / Round Graph */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="border border-black p-4">
+                  <h3 className="text-lg font-bold mb-3">
+                    Overall Audit Report Graph (By Severity)
+                  </h3>
+                  <div className="space-y-3">
+                    {(["Critical", "High", "Medium", "Low"] as const).map((sev) => {
+                      const count = auditReport.severity_counts[sev] ?? 0;
+                      const maxCount = Math.max(
+                        1,
+                        ...(["Critical", "High", "Medium", "Low"] as const).map(
+                          (s) => auditReport.severity_counts[s] ?? 0
+                        )
+                      );
+                      const pct = Math.round((count / maxCount) * 100);
+                      return (
+                        <div key={sev} className="space-y-1">
+                          <div className="flex justify-between text-xs font-semibold">
+                            <span>{sev}</span>
+                            <span>{count}</span>
+                          </div>
+                          <div className="w-full h-4 border border-black bg-white">
+                            <div
+                              className="h-full bg-black transition-all duration-300"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
                         </div>
-                        <div className="w-full h-4 border border-black bg-white">
-                          <div
-                            className="h-full bg-black transition-all duration-300"
-                            style={{ width: `${pct}%` }}
-                          />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Pie / Round Graph */}
+                <div className="border border-black p-4">
+                  <h3 className="text-lg font-bold mb-3">
+                    Overall Severity Pie Chart
+                  </h3>
+                  {(() => {
+                    const slices = [
+                      { label: "Critical", count: auditReport.severity_counts["Critical"] ?? 0, color: "#dc2626" },
+                      { label: "High", count: auditReport.severity_counts["High"] ?? 0, color: "#f97316" },
+                      { label: "Medium", count: auditReport.severity_counts["Medium"] ?? 0, color: "#eab308" },
+                      { label: "Low", count: auditReport.severity_counts["Low"] ?? 0, color: "#16a34a" },
+                    ];
+                    const total = slices.reduce((acc, s) => acc + s.count, 0);
+                    let cumulative = 0;
+                    const gradientStops =
+                      total === 0
+                        ? "#16a34a 0% 100%"
+                        : slices
+                            .map((s) => {
+                              const start = (cumulative / total) * 100;
+                              cumulative += s.count;
+                              const end = (cumulative / total) * 100;
+                              return `${s.color} ${start.toFixed(2)}% ${end.toFixed(2)}%`;
+                            })
+                            .join(", ");
+
+                    return (
+                      <div className="flex flex-col sm:flex-row items-center gap-6">
+                        <div
+                          className="w-40 h-40 rounded-full border-2 border-black shrink-0"
+                          style={{ background: `conic-gradient(${gradientStops})` }}
+                          aria-label="Severity Pie Chart"
+                        />
+                        <div className="space-y-2 w-full">
+                          {slices.map((s) => {
+                            const pct = total > 0 ? Math.round((s.count / total) * 100) : 0;
+                            return (
+                              <div key={s.label} className="flex items-center justify-between text-xs">
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    className="w-3 h-3 inline-block border border-black"
+                                    style={{ backgroundColor: s.color }}
+                                  />
+                                  <span className="font-semibold">{s.label}</span>
+                                </div>
+                                <span>
+                                  {s.count} ({pct}%)
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     );
-                  })}
+                  })()}
                 </div>
               </div>
 
