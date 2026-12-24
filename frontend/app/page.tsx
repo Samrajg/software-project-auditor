@@ -551,6 +551,14 @@ export default function Home() {
                         )
                       );
                       const pct = Math.round((count / maxCount) * 100);
+                      const barColor =
+                        sev === "Critical"
+                          ? "#dc2626"
+                          : sev === "High"
+                          ? "#f97316"
+                          : sev === "Medium"
+                          ? "#eab308"
+                          : "#16a34a";
                       return (
                         <div key={sev} className="space-y-1">
                           <div className="flex justify-between text-xs font-semibold">
@@ -559,8 +567,8 @@ export default function Home() {
                           </div>
                           <div className="w-full h-4 border border-black bg-white">
                             <div
-                              className="h-full bg-black transition-all duration-300"
-                              style={{ width: `${pct}%` }}
+                              className="h-full transition-all duration-300"
+                              style={{ width: `${pct}%`, backgroundColor: barColor }}
                             />
                           </div>
                         </div>
@@ -665,13 +673,21 @@ export default function Home() {
                             (sev) => {
                               const c = counts[sev];
                               const pct = Math.round((c / maxAgentCount) * 100);
+                              const barColor =
+                                sev === "Critical"
+                                  ? "#dc2626"
+                                  : sev === "High"
+                                  ? "#f97316"
+                                  : sev === "Medium"
+                                  ? "#eab308"
+                                  : "#16a34a";
                               return (
                                 <div key={sev} className="flex items-center gap-2 text-xs">
                                   <span className="w-14 shrink-0">{sev}</span>
                                   <div className="flex-1 h-3 border border-black bg-white">
                                     <div
-                                      className="h-full bg-black"
-                                      style={{ width: `${pct}%` }}
+                                      className="h-full"
+                                      style={{ width: `${pct}%`, backgroundColor: barColor }}
                                     />
                                   </div>
                                   <span className="w-5 text-right font-semibold">{c}</span>
