@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import tempfile
 import uuid
 import zipfile
 from pathlib import Path
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 
@@ -44,6 +46,10 @@ class FileContentResponse(BaseModel):
     size: int
     is_binary: bool
     content: str | None
+
+
+class GitHubRepoRequest(BaseModel):
+    repo_url: str
 
 
 def _safe_extract_zip(zip_bytes: bytes, target_dir: Path) -> list[ExtractedFileInfo]:
@@ -118,6 +124,59 @@ async def upload_zip(file: UploadFile = File(...)) -> UploadResponse:
     return UploadResponse(
         project_id=project_id,
         filename=file.filename,
+        total_files=total_files,
+        total_dirs=total_dirs,
+        total_size_bytes=total_size,
+        files=extracted,
+    )
+
+
+@router.post("/upload-github", response_model=UploadResponse)
+async def upload_github_repo(payload: GitHubRepoRequest) -> UploadResponse:
+    """Fetch a public GitHub repository as a zipball, extract it, and return the extracted file list."""
+    match = re.match(
+        r"^https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git|/.*)?$",
+        payload.repo_url.strip(),
+    )
+    if not match:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid GitHub URL. Expected format: https://github.com/owner/repo",
+        )
+
+    owner, repo = match.group(1), match.group(2)
+    zipball_url = f"https://api.github.com/repos/{owner}/{repo}/zipball"
+
+    async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
+        resp = await client.get(
+            zipball_url,
+            headers={"Accept": "application/vnd.github+json", "User-Agent": "software-project-auditor"},
+        )
+
+    if resp.status_code == 404:
+        raise HTTPException(status_code=404, detail="GitHub repository not found or is private.")
+    if resp.status_code != 200:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Failed to download repository from GitHub (status {resp.status_code}).",
+        )
+
+    raw_bytes = resp.content
+    if len(raw_bytes) > MAX_ZIP_SIZE_BYTES:
+        raise HTTPException(status_code=413, detail="Repository archive exceeds the 50 MB limit.")
+
+    project_id = uuid.uuid4().hex[:12]
+    project_dir = EXTRACTED_ROOT / project_id
+    project_dir.mkdir(parents=True, exist_ok=True)
+
+    extracted = _safe_extract_zip(raw_bytes, project_dir)
+    total_files = sum(1 for item in extracted if not item.is_dir)
+    total_dirs = sum(1 for item in extracted if item.is_dir)
+    total_size = sum(item.size for item in extracted if not item.is_dir)
+
+    return UploadResponse(
+        project_id=project_id,
+        filename=f"{owner}/{repo}",
         total_files=total_files,
         total_dirs=total_dirs,
         total_size_bytes=total_size,

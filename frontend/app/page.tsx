@@ -79,6 +79,7 @@ export default function Home() {
 
   const [auditReport, setAuditReport] = useState<AuditReport | null>(null);
   const [isAuditing, setIsAuditing] = useState(false);
+  const [githubUrl, setGithubUrl] = useState("");
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -137,6 +138,53 @@ export default function Home() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to upload and extract zip.");
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleGithubUpload = async () => {
+    if (!githubUrl.trim()) {
+      setError("Please paste a GitHub repository URL.");
+      return;
+    }
+
+    setIsUploading(true);
+    setError(null);
+    setSelectedPath(null);
+    setFileContent(null);
+    setAuditReport(null);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/upload-github`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repo_url: githubUrl.trim() }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.detail || `GitHub fetch failed with status ${res.status}`);
+      }
+
+      const data: UploadResponse = await res.json();
+      setUploadResult(data);
+
+      setIsAuditing(true);
+      try {
+        const auditRes = await fetch(
+          `${API_BASE}/api/projects/${data.project_id}/audit`,
+          { method: "POST" }
+        );
+        if (auditRes.ok) {
+          const auditData: AuditReport = await auditRes.json();
+          setAuditReport(auditData);
+        }
+      } finally {
+        setIsAuditing(false);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to fetch GitHub repository.");
     } finally {
       setIsUploading(false);
     }
@@ -206,13 +254,13 @@ export default function Home() {
           </div>
           <nav className="flex items-center gap-6 text-sm">
             <a href="#module-upload" className="hover:underline">
-              1. File Input &amp; Extraction
+              File Input &amp; Extraction
             </a>
             <a href="#module-display" className="hover:underline">
-              2. Extracted Files
+              Extracted Files
             </a>
             <a href="#module-audit" className="hover:underline">
-              3. 7-Agent Audit
+              7-Agent Audit
             </a>
           </nav>
         </div>
@@ -227,10 +275,10 @@ export default function Home() {
           <div className="border-b border-black pb-3 mb-5 flex items-center justify-between">
             <div>
               <h2 className="text-2xl font-bold">
-                Module 1: File Input &amp; Extraction
+                File Input &amp; Extraction
               </h2>
               <p className="text-sm text-neutral-700 mt-1">
-                Upload a project <code>.zip</code> archive to extract its contents.
+                Upload a project <code>.zip</code> archive or paste a public GitHub repository URL.
               </p>
             </div>
             <span className="bg-black text-white text-xs px-3 py-1 uppercase tracking-wider">
@@ -271,6 +319,29 @@ export default function Home() {
             <p className="text-sm text-neutral-600 mt-1">
               Maximum archive size: 50 MB
             </p>
+          </div>
+
+          <div className="mt-5 border-t border-black pt-5">
+            <label className="block text-sm font-bold mb-2">
+              Or Paste GitHub Repository URL
+            </label>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <input
+                type="url"
+                value={githubUrl}
+                onChange={(e) => setGithubUrl(e.target.value)}
+                placeholder="https://github.com/owner/repository"
+                className="flex-1 border border-black px-3 py-2 text-sm bg-white text-black focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleGithubUpload}
+                disabled={!githubUrl.trim() || isUploading}
+                className="bg-black text-white px-5 py-2 text-sm font-semibold hover:bg-neutral-800 disabled:opacity-40 cursor-pointer shrink-0"
+              >
+                {isUploading ? "Fetching..." : "Fetch & Analyze"}
+              </button>
+            </div>
           </div>
 
           {error && (
@@ -340,7 +411,7 @@ export default function Home() {
           <div className="border-b border-black pb-3 mb-5 flex items-center justify-between">
             <div>
               <h2 className="text-2xl font-bold">
-                Module 2: Extracted Files Display
+                Extracted Files Display
               </h2>
               <p className="text-sm text-neutral-700 mt-1">
                 Browse the unzipped directory structure and inspect file contents.
@@ -486,7 +557,7 @@ export default function Home() {
           <div className="border-b border-black pb-3 mb-5 flex items-center justify-between flex-wrap gap-3">
             <div>
               <h2 className="text-2xl font-bold">
-                Module 3: 7-Agent Audit Report
+                7-Agent Audit Report
               </h2>
               <p className="text-sm text-neutral-700 mt-1">
                 Run all 7 specialist &amp; orchestrator agents on the extracted project.

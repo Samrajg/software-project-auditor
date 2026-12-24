@@ -77,16 +77,6 @@ class BrokenCodeAgent(BaseAgent):
                         recommendation="Fix the Python syntax error before running the application.",
                     ))
                 for idx, line in enumerate(content.splitlines(), start=1):
-                    if "debug=True" in line:
-                        findings.append(AuditFinding(
-                            agent=self.name,
-                            severity="High",
-                            title="Debug mode enabled",
-                            file_path=rel,
-                            line=idx,
-                            description="Application runs with debug=True, which exposes interactive tracebacks.",
-                            recommendation="Set debug=False in production or read from an environment variable.",
-                        ))
                     if re.search(r"except\s*:", line):
                         findings.append(AuditFinding(
                             agent=self.name,
