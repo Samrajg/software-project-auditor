@@ -720,7 +720,7 @@ export default function Home() {
                   <h3 className="text-lg font-bold mb-3">
                     Overall Audit Report Graph (By Severity)
                   </h3>
-                  <div className="space-y-3">
+                  <div className="grid grid-cols-4 gap-4 items-end h-44 pt-4">
                     {(["Critical", "High", "Medium", "Low"] as const).map((sev) => {
                       const count = auditReport.severity_counts[sev] ?? 0;
                       const maxCount = Math.max(
@@ -739,17 +739,15 @@ export default function Home() {
                           ? "#eab308"
                           : "#16a34a";
                       return (
-                        <div key={sev} className="space-y-1">
-                          <div className="flex justify-between text-xs font-semibold">
-                            <span>{sev}</span>
-                            <span>{count}</span>
-                          </div>
-                          <div className="w-full h-4 border border-black bg-white">
+                        <div key={sev} className="flex flex-col items-center h-full justify-end gap-1">
+                          <span className="text-xs font-bold">{count}</span>
+                          <div className="w-full max-w-[44px] h-28 border border-black bg-white flex items-end">
                             <div
-                              className="h-full transition-all duration-300"
-                              style={{ width: `${pct}%`, backgroundColor: barColor }}
+                              className="w-full transition-all duration-300"
+                              style={{ height: `${pct}%`, backgroundColor: barColor }}
                             />
                           </div>
+                          <span className="text-xs font-semibold">{sev}</span>
                         </div>
                       );
                     })}
@@ -847,7 +845,7 @@ export default function Home() {
                             {agentFindings.length}
                           </span>
                         </div>
-                        <div className="space-y-2">
+                        <div className="grid grid-cols-4 gap-2 items-end h-32 pt-2">
                           {(["Critical", "High", "Medium", "Low"] as const).map(
                             (sev) => {
                               const c = counts[sev];
@@ -861,15 +859,15 @@ export default function Home() {
                                   ? "#eab308"
                                   : "#16a34a";
                               return (
-                                <div key={sev} className="flex items-center gap-2 text-xs">
-                                  <span className="w-14 shrink-0">{sev}</span>
-                                  <div className="flex-1 h-3 border border-black bg-white">
+                                <div key={sev} className="flex flex-col items-center h-full justify-end gap-1 text-xs">
+                                  <span className="font-semibold">{c}</span>
+                                  <div className="w-full max-w-[28px] h-20 border border-black bg-white flex items-end">
                                     <div
-                                      className="h-full"
-                                      style={{ width: `${pct}%`, backgroundColor: barColor }}
+                                      className="w-full"
+                                      style={{ height: `${pct}%`, backgroundColor: barColor }}
                                     />
                                   </div>
-                                  <span className="w-5 text-right font-semibold">{c}</span>
+                                  <span className="text-[11px]">{sev}</span>
                                 </div>
                               );
                             }
