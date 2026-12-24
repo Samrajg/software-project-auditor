@@ -11,6 +11,7 @@ import {
   AlertCircle,
   Loader2,
   ShieldAlert,
+  Download,
 } from "lucide-react";
 
 interface ExtractedFileInfo {
@@ -80,6 +81,8 @@ export default function Home() {
   const [auditReport, setAuditReport] = useState<AuditReport | null>(null);
   const [isAuditing, setIsAuditing] = useState(false);
   const [githubUrl, setGithubUrl] = useState("");
+  const [severityFilter, setSeverityFilter] = useState<string>("ALL");
+  const [agentFilter, setAgentFilter] = useState<string>("ALL");
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -233,6 +236,59 @@ export default function Home() {
       setError(err instanceof Error ? err.message : "Failed to run audit.");
     } finally {
       setIsAuditing(false);
+    }
+  };
+
+  const handleExportJson = () => {
+    if (!auditReport) return;
+    const blob = new Blob([JSON.stringify(auditReport, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `audit-report-${auditReport.project_id}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportMarkdown = () => {
+    if (!auditReport) return;
+    const lines = [
+      `# Software Project Audit Report (${auditReport.project_id})`,
+      "",
+      `- **Total Findings:** ${auditReport.total_findings}`,
+      `- **Critical:** ${auditReport.severity_counts["Critical"] ?? 0}`,
+      `- **High:** ${auditReport.severity_counts["High"] ?? 0}`,
+      `- **Medium:** ${auditReport.severity_counts["Medium"] ?? 0}`,
+      `- **Low:** ${auditReport.severity_counts["Low"] ?? 0}`,
+      "",
+      "## Findings",
+      "",
+      ...auditReport.findings.map(
+        (f, i) =>
+          `### ${i + 1}. [${f.severity}] ${f.title}\n` +
+          `- **Agent:** ${f.agent}\n` +
+          `- **Location:** \`${f.file_path}${f.line ? `:${f.line}` : ""}\`\n` +
+          `- **Description:** ${f.description}\n` +
+          `- **Recommendation:** ${f.recommendation}\n`
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `audit-report-${auditReport.project_id}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleJumpToFile = async (filePath: string) => {
+    if (!uploadResult) return;
+    const match = uploadResult.files.find((f) => !f.is_dir && f.path === filePath);
+    if (match) {
+      await handleInspectFile(match);
+      document.getElementById("module-display")?.scrollIntoView({ behavior: "smooth" });
     }
   };
 
@@ -563,24 +619,46 @@ export default function Home() {
                 Run all 7 specialist &amp; orchestrator agents on the extracted project.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleRunAudit}
-              disabled={!uploadResult || isAuditing}
-              className="bg-black text-white px-5 py-2 text-sm font-semibold hover:bg-neutral-800 disabled:opacity-40 flex items-center gap-2 cursor-pointer"
-            >
-              {isAuditing ? (
+            <div className="flex items-center gap-2 flex-wrap">
+              {auditReport && (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Auditing...
-                </>
-              ) : (
-                <>
-                  <ShieldAlert className="w-4 h-4" />
-                  Run 7-Agent Audit
+                  <button
+                    type="button"
+                    onClick={handleExportJson}
+                    className="border border-black bg-white text-black px-3 py-2 text-xs font-semibold hover:bg-neutral-100 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Export JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportMarkdown}
+                    className="border border-black bg-white text-black px-3 py-2 text-xs font-semibold hover:bg-neutral-100 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Export Markdown
+                  </button>
                 </>
               )}
-            </button>
+              <button
+                type="button"
+                onClick={handleRunAudit}
+                disabled={!uploadResult || isAuditing}
+                className="bg-black text-white px-5 py-2 text-sm font-semibold hover:bg-neutral-800 disabled:opacity-40 flex items-center gap-2 cursor-pointer"
+              >
+                {isAuditing ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Auditing...
+                  </>
+                ) : (
+                  <>
+                    <ShieldAlert className="w-4 h-4" />
+                    Run 7-Agent Audit
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           {!auditReport ? (
@@ -773,11 +851,57 @@ export default function Home() {
                 </div>
               </div>
 
+              {/* Severity & Agent Filters */}
+              <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between border border-black p-3 bg-neutral-50">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-bold uppercase">Severity:</span>
+                  {(["ALL", "Critical", "High", "Medium", "Low"] as const).map((sev) => (
+                    <button
+                      key={sev}
+                      type="button"
+                      onClick={() => setSeverityFilter(sev)}
+                      className={`px-2.5 py-1 text-xs border border-black cursor-pointer ${
+                        severityFilter === sev
+                          ? "bg-black text-white font-semibold"
+                          : "bg-white text-black hover:bg-neutral-100"
+                      }`}
+                    >
+                      {sev}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold uppercase">Agent:</span>
+                  <select
+                    value={agentFilter}
+                    onChange={(e) => setAgentFilter(e.target.value)}
+                    className="border border-black bg-white text-black text-xs px-2 py-1 focus:outline-none"
+                  >
+                    <option value="ALL">All Agents</option>
+                    {auditReport.agents_run.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               <div className="border border-black divide-y divide-black">
-                {auditReport.findings.length === 0 ? (
-                  <div className="p-4 text-sm">No issues detected by the 7 agents.</div>
-                ) : (
-                  auditReport.findings.map((finding, idx) => (
+                {(() => {
+                  const visibleFindings = auditReport.findings.filter((f) => {
+                    const sevOk = severityFilter === "ALL" || f.severity === severityFilter;
+                    const agentOk = agentFilter === "ALL" || f.agent === agentFilter;
+                    return sevOk && agentOk;
+                  });
+                  if (visibleFindings.length === 0) {
+                    return (
+                      <div className="p-4 text-sm">
+                        No issues match the selected filters.
+                      </div>
+                    );
+                  }
+                  return visibleFindings.map((finding, idx) => (
                     <div key={idx} className="p-4 space-y-1">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="font-bold text-base">{finding.title}</span>
@@ -785,20 +909,25 @@ export default function Home() {
                           {finding.severity}
                         </span>
                       </div>
-                      <div className="text-xs text-neutral-700">
+                      <div className="text-xs text-neutral-700 flex items-center gap-2 flex-wrap">
                         <span className="font-semibold">{finding.agent}</span> &bull;{" "}
-                        <code>
+                        <button
+                          type="button"
+                          onClick={() => handleJumpToFile(finding.file_path)}
+                          className="underline hover:text-black cursor-pointer font-mono"
+                          title="Click to inspect file"
+                        >
                           {finding.file_path}
                           {finding.line ? `:${finding.line}` : ""}
-                        </code>
+                        </button>
                       </div>
                       <p className="text-sm mt-1">{finding.description}</p>
                       <p className="text-xs text-neutral-700">
                         <strong>Recommendation:</strong> {finding.recommendation}
                       </p>
                     </div>
-                  ))
-                )}
+                  ));
+                })()}
               </div>
             </div>
           )}
