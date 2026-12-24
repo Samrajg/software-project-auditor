@@ -814,12 +814,12 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* 7 Individual Agent Graphs - Horizontal Layout */}
+              {/* 7 Individual Agent Graphs - 3x3 Grid */}
               <div>
                 <h3 className="text-lg font-bold mb-3">
                   Individual Agent Graphs (7 Agents)
                 </h3>
-                <div className="flex flex-row gap-4 overflow-x-auto pb-2">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {auditReport.agents_run.map((agentName) => {
                     const agentFindings =
                       agentName === "Orchestrator & Report Aggregator Agent"
@@ -838,7 +838,7 @@ export default function Home() {
                     );
 
                     return (
-                      <div key={agentName} className="border border-black p-4 space-y-3 min-w-[260px] shrink-0">
+                      <div key={agentName} className="border border-black p-4 space-y-3">
                         <div className="flex items-start justify-between gap-2 border-b border-black pb-2">
                           <span className="text-sm font-bold leading-tight">
                             {agentName}
