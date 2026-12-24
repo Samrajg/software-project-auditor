@@ -147,18 +147,32 @@ async def upload_github_repo(payload: GitHubRepoRequest) -> UploadResponse:
     owner, repo = match.group(1), match.group(2)
     zipball_url = f"https://api.github.com/repos/{owner}/{repo}/zipball"
 
-    async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
-        resp = await client.get(
-            zipball_url,
-            headers={"Accept": "application/vnd.github+json", "User-Agent": "software-project-auditor"},
-        )
+    try:
+        async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
+            resp = await client.get(
+                zipball_url,
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "software-project-auditor"},
+            )
+    except httpx.RequestError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Network error while contacting GitHub: {type(exc).__name__}: {exc}",
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Unexpected error fetching GitHub repo: {type(exc).__name__}: {exc}",
+        ) from exc
 
     if resp.status_code == 404:
-        raise HTTPException(status_code=404, detail="GitHub repository not found or is private.")
+        raise HTTPException(
+            status_code=404,
+            detail=f"GitHub repository '{owner}/{repo}' not found or is private (GitHub API returned 404).",
+        )
     if resp.status_code != 200:
         raise HTTPException(
             status_code=502,
-            detail=f"Failed to download repository from GitHub (status {resp.status_code}).",
+            detail=f"GitHub API error (status {resp.status_code}): {resp.text[:200]}",
         )
 
     raw_bytes = resp.content
