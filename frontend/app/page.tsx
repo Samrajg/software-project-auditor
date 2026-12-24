@@ -669,6 +669,36 @@ export default function Home() {
             </div>
           ) : (
             <div className="space-y-6">
+              {(() => {
+                const crit = auditReport.severity_counts["Critical"] ?? 0;
+                const high = auditReport.severity_counts["High"] ?? 0;
+                const med = auditReport.severity_counts["Medium"] ?? 0;
+                const low = auditReport.severity_counts["Low"] ?? 0;
+                const health =
+                  crit > 0 || high >= 3
+                    ? { label: "Worst", color: "#dc2626", desc: "Critical or multiple High-risk issues detected." }
+                    : high > 0 || med > 0 || low > 0
+                    ? { label: "Not Clean", color: "#eab308", desc: "Moderate or minor issues detected." }
+                    : { label: "Clean", color: "#16a34a", desc: "No issues detected across all 7 agents." };
+
+                return (
+                  <div className="border-2 border-black p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs uppercase text-neutral-600 font-bold">
+                        Overall Project Status
+                      </div>
+                      <div className="text-sm mt-0.5">{health.desc}</div>
+                    </div>
+                    <span
+                      className="text-white text-sm font-bold px-4 py-1.5 uppercase tracking-wider border border-black shrink-0"
+                      style={{ backgroundColor: health.color }}
+                    >
+                      {health.label}
+                    </span>
+                  </div>
+                );
+              })()}
+
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
                 <div className="border border-black p-3">
                   <div className="text-xs uppercase text-neutral-600">Total Findings</div>
@@ -784,12 +814,12 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* 7 Individual Agent Graphs */}
+              {/* 7 Individual Agent Graphs - Horizontal Layout */}
               <div>
                 <h3 className="text-lg font-bold mb-3">
                   Individual Agent Graphs (7 Agents)
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="flex flex-row gap-4 overflow-x-auto pb-2">
                   {auditReport.agents_run.map((agentName) => {
                     const agentFindings =
                       agentName === "Orchestrator & Report Aggregator Agent"
@@ -808,7 +838,7 @@ export default function Home() {
                     );
 
                     return (
-                      <div key={agentName} className="border border-black p-4 space-y-3">
+                      <div key={agentName} className="border border-black p-4 space-y-3 min-w-[260px] shrink-0">
                         <div className="flex items-start justify-between gap-2 border-b border-black pb-2">
                           <span className="text-sm font-bold leading-tight">
                             {agentName}
