@@ -26,6 +26,7 @@ def _iter_text_files(project_dir: Path):
 
 class UITestingAgent(BaseAgent):
     name = "UI & Frontend Testing Agent"
+    scope = "Exclusively audits HTML/JSX/TSX/JS/TS UI markup for accessibility (missing alt) and inline DOM event handlers."
 
     def analyze(self, project_dir: Path) -> list[AuditFinding]:
         findings: list[AuditFinding] = []
@@ -59,6 +60,7 @@ class UITestingAgent(BaseAgent):
 
 class BrokenCodeAgent(BaseAgent):
     name = "Broken Code & Static Analysis Agent"
+    scope = "Exclusively audits Python syntax errors, bare except clauses, and unhandled JS/TS fetch() promises."
 
     def analyze(self, project_dir: Path) -> list[AuditFinding]:
         findings: list[AuditFinding] = []
@@ -103,6 +105,7 @@ class BrokenCodeAgent(BaseAgent):
 
 class CybersecurityAgent(BaseAgent):
     name = "Cybersecurity & Vulnerability Agent"
+    scope = "Exclusively audits source files for hardcoded secrets, API keys, tokens, and unsafe security patterns."
 
     SECRET_PATTERNS = [
         re.compile(r"(SECRET_KEY|API_KEY|PASSWORD|TOKEN)\s*=\s*['\"][^'\"]{4,}['\"]", re.IGNORECASE),
@@ -159,6 +162,7 @@ class CybersecurityAgent(BaseAgent):
 
 class APIContractAgent(BaseAgent):
     name = "API & Integration Contract Agent"
+    scope = "Exclusively audits REST API endpoints, route definitions, and request/response contract consistency."
 
     def analyze(self, project_dir: Path) -> list[AuditFinding]:
         findings: list[AuditFinding] = []
@@ -180,6 +184,7 @@ class APIContractAgent(BaseAgent):
 
 class DependencyAgent(BaseAgent):
     name = "Dependency & Supply-Chain Agent"
+    scope = "Exclusively audits package manifests (package.json, requirements.txt) for unpinned or risky dependencies."
 
     def analyze(self, project_dir: Path) -> list[AuditFinding]:
         findings: list[AuditFinding] = []
@@ -227,6 +232,7 @@ class DependencyAgent(BaseAgent):
 
 class ArchitectureAgent(BaseAgent):
     name = "Architecture & Configuration Agent"
+    scope = "Exclusively audits project structure, modularity, and separation of concerns."
 
     def analyze(self, project_dir: Path) -> list[AuditFinding]:
         findings: list[AuditFinding] = []

@@ -21,6 +21,7 @@ class AuditFinding(BaseModel):
 
 class BaseAgent(ABC):
     name: str
+    scope: str
 
     @abstractmethod
     def analyze(self, project_dir: Path) -> list[AuditFinding]:
